@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Try-bank | Будущее в твоих руках</title>
+    <style>
+        :root {
+            --sber-green: #21a038;
+            --sber-dark-green: #1a7e2c;
+            --bg-light: #f4f4f4;
+            --white: #ffffff;
+            --text-dark: #333;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-light);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        #app {
+            width: 100%;
+            max-width: 450px;
+            background: var(--white);
+            min-height: 90vh;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        /* Header */
+        header {
+            background: var(--sber-green);
+            color: white;
+            padding: 20px;
+            text-align: center;
+            font-weight: bold;
+            font-size: 1.2rem;
+        }
+
+        /* Screens */
+        .screen { display: none; padding: 20px; flex-direction: column; }
+        .active { display: flex; }
+
+        input, button {
+            padding: 12px;
+            margin: 10px 0;
+            border-radius: 10px;
+            border: 1px solid #ddd;
+            font-size: 1rem;
+        }
+
+        button {
+            background: var(--sber-green);
+            color: white;
+            border: none;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        button:hover { background: var(--sber-dark-green); }
+
+        .card-box {
+            background: linear-gradient(45deg, #2c3e50, #4ca1af);
+            color: white;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+        }
+
+        .balance-item { font-size: 1.5rem; margin: 10px 0; font-weight: bold; }
+
+        /* Navigation */
+        nav {
+            margin-top: auto;
+            display: flex;
+            justify-content: space-around;
+            background: #fff;
+            border-top: 1px solid #eee;
+            padding: 10px 0;
+        }
+
+        nav span { cursor: pointer; font-size: 0.8rem; color: #666; text-align: center; }
+
+        /* Clicker */
+        .clicker-btn {
+            width: 150px; height: 150px; border-radius: 50%;
+            background: var(--sber-green);
+            border: 8px solid #e0f2f1;
+            margin: 20px auto;
+            font-size: 2rem;
+        }
+
+        /* Leaderboard Table */
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 10px; border-bottom: 1px solid #eee; text-align: left; }
+
+        .quest-area { max-height: 200px; overflow-y: auto; background: #f9f9f9; padding: 10px; border-radius: 10px; }
+        
+        .timer { color: #e74c3c; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <header id="header-title">Try-bank</header>
+
+    <div id="screen-auth" class="screen active">
+        <h2>Добро пожаловать</h2>
+        <input type="text" id="auth-name" placeholder="Ваше Имя">
+        <input type="password" id="auth-pass" placeholder="Пароль">
+        <button onclick="register()">Создать аккаунт</button>
+        <button onclick="login()" style="background: #555;">Войти</button>
+    </div>
+
+    <div id="screen-main" class="screen">
+        <div class="card-box">
+            <div id="display-card-num">**** **** **** ****</div>
+            <div id="display-user-name">Имя Фамилия</div>
+        </div>
+        <div class="balance-item">₽: <span id="val-rub">0</span></div>
+        <div class="balance-item">$: <span id="val-usd">0</span></div>
+        <hr>
+        <h3>История переводов</h3>
+        <div id="history-list" style="font-size: 0.9rem; color: #555;"></div>
+    </div>
+
+    <div id="screen-transfer" class="screen">
+        <h2>Перевод средств</h2>
+        <input type="text" id="tr-card" placeholder="Номер карты получателя">
+        <input type="number" id="tr-amount" placeholder="Сумма ₽">
+        <button onclick="makeTransfer()">Отправить деньги</button>
+    </div>
+
+    <div id="screen-exchange" class="screen">
+        <h2>Обмен валют</h2>
+        <p>Курс: 1$ = 100₽</p>
+        <div id="exchange-locked">
+            <p style="color: red;">Доступ заблокирован. Нужен сертификат.</p>
+            <button onclick="showScreen('screen-quest')">Получить разрешение</button>
+        </div>
+        <div id="exchange-unlocked" style="display:none;">
+            <input type="number" id="ex-rub" placeholder="Отдаю ₽" oninput="calcExchange()">
+            <p>Вы получите: <span id="ex-res-usd">0</span> $</p>
+            <button onclick="confirmExchange()">Обменять</button>
+        </div>
+    </div>
+
+    <div id="screen-quest" class="screen">
+        <h2>Получение лицензии</h2>
+        <p>1. Введите 50 трехзначных чисел (через пробел):</p>
+        <textarea id="quest-numbers" rows="3" placeholder="100 101..."></textarea>
+        <p>2. Решите примеры:</p>
+        <div id="math-tasks">9x11= <input type="number" id="ans1" size="3">, 4x8= <input type="number" id="ans2" size="3"></div>
+        <p>Цена заявки: 50 000₽</p>
+        <div id="quest-status"></div>
+        <button id="btn-quest-apply" onclick="startQuest()">Подать заявку</button>
+    </div>
+
+    <div id="screen-clicker" class="screen">
+        <button class="clicker-btn" onclick="mineMoney()">₽</button>
+        <p style="text-align:center;">Нажимай, чтобы заработать!</p>
+    </div>
+
+    <div id="screen-leaders" class="screen">
+        <h3>Лидеры ₽</h3>
+        <table id="lead-rub"></table>
+        <h3>Лидеры $</h3>
+        <table id="lead-usd"></table>
+    </div>
+
+    <div id="screen-cars" class="screen">
+        <h2>Автосалон</h2>
+        <p>Скоро здесь появятся машины...</p>
+    </div>
+
+    <nav id="main-nav" style="display:none;">
+        <span onclick="showScreen('screen-main')">🏠<br>Главная</span>
+        <span onclick="showScreen('screen-clicker')">💰<br>Кликер</span>
+        <span onclick="showScreen('screen-transfer')">💸<br>Перевод</span>
+        <span onclick="showScreen('screen-exchange')">🔄<br>Обмен</span>
+        <span onclick="showScreen('screen-leaders')">🏆<br>Лидеры</span>
+    </nav>
+</div>
+
+<script>
+    // --- DATABASE EMULATION ---
+    let users = JSON.parse(localStorage.getItem('tb_users')) || [];
+    let currentUser = null;
+
+    function save() {
+        localStorage.setItem('tb_users', JSON.stringify(users));
+        if(currentUser) updateUI();
+    }
+
+    // --- AUTH LOGIC ---
+    function register() {
+        const name = document.getElementById('auth-name').value;
+        const pass = document.getElementById('auth-pass').value;
+        if(!name || !pass) return alert("Заполните поля");
+
+        const cardNum = `${Math.floor(Math.random()*9000+1000)} ${Math.floor(Math.random()*9000+1000)} ${Math.floor(Math.random()*9000+1000)} ${Math.floor(Math.random()*9000+1000)}`;
+        
+        const newUser = {
+            name, pass, cardNum,
+            rub: 0, usd: 0,
+            history: [],
+            hasLicense: false,
+            questStartTime: null
+        };
+
+        users.push(newUser);
+        save();
+        alert("Регистрация успешна!");
+    }
+
+    function login() {
+        const name = document.getElementById('auth-name').value;
+        const pass = document.getElementById('auth-pass').value;
+        const user = users.find(u => u.name === name && u.pass === pass);
+
+        if(user) {
+            currentUser = user;
+            document.getElementById('main-nav').style.display = 'flex';
+            showScreen('screen-main');
+            updateUI();
+        } else {
+            alert("Неверные данные");
+        }
+    }
+
+    // --- NAVIGATION ---
+    function showScreen(id) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        if(id === 'screen-leaders') renderLeaders();
+        if(id === 'screen-exchange') checkLicense();
+    }
+
+    // --- CORE FEATURES ---
+    function updateUI() {
+        document.getElementById('val-rub').innerText = currentUser.rub.toLocaleString();
+        document.getElementById('val-usd').innerText = currentUser.usd.toLocaleString();
+        document.getElementById('display-card-num').innerText = currentUser.cardNum;
+        document.getElementById('display-user-name').innerText = currentUser.name;
+        
+        const hList = document.getElementById('history-list');
+        hList.innerHTML = currentUser.history.slice(-5).reverse().map(h => `<div>${h}</div>`).join('');
+    }
+
+    function mineMoney() {
+        currentUser.rub += 1;
+        save();
+    }
+
+    function makeTransfer() {
+        const targetCard = document.getElementById('tr-card').value;
+        const amount = parseInt(document.getElementById('tr-amount').value);
+        const targetUser = users.find(u => u.cardNum === targetCard);
+
+        if(!targetUser) return alert("Карта не найдена");
+        if(amount > currentUser.rub) return alert("Недостаточно средств");
+        if(amount <= 0) return alert("Сумма некорректна");
+
+        currentUser.rub -= amount;
+        targetUser.rub += amount;
+
+        currentUser.history.push(`Перевод: -${amount}₽ для ${targetUser.name}`);
+        targetUser.history.push(`Пополнение: +${amount}₽ от ${currentUser.name}`);
+
+        save();
+        alert("Перевод выполнен!");
+    }
+
+    // --- EXCHANGE & QUEST ---
+    function checkLicense() {
+        const locked = document.getElementById('exchange-locked');
+        const unlocked = document.getElementById('exchange-unlocked');
+        
+        if(currentUser.hasLicense) {
+            locked.style.display = 'none';
+            unlocked.style.display = 'block';
+        } else {
+            locked.style.display = 'block';
+            unlocked.style.display = 'none';
+            checkQuestTimer();
+        }
+    }
+
+    function startQuest() {
+        const nums = document.getElementById('quest-numbers').value.split(' ').filter(n => n.length === 3);
+        const a1 = document.getElementById('ans1').value;
+        const a2 = document.getElementById('ans2').value;
+
+        if(nums.length < 50) return alert("Нужно ввести 50 трёхзначных чисел!");
+        if(a1 != 99 || a2 != 32) return alert("Примеры решены неверно!");
+        if(currentUser.rub < 50000) return alert("Нужно 50.000₽ для подачи заявки");
+
+        currentUser.rub -= 50000;
+        currentUser.questStartTime = Date.now();
+        save();
+        alert("Заявка подана! Ожидайте 5 часов.");
+        checkQuestTimer();
+    }
+
+    function checkQuestTimer() {
+        if(!currentUser.questStartTime) return;
+        const now = Date.now();
+        const waitTime = 5 * 60 * 60 * 1000; // 5 часов
+        const passed = now - currentUser.questStartTime;
+
+        if(passed >= waitTime) {
+            currentUser.hasLicense = true;
+            currentUser.questStartTime = null;
+            save();
+            alert("Поздравляем! Сертификат получен.");
+            checkLicense();
+        } else {
+            const remaining = waitTime - passed;
+            const hours = Math.floor(remaining / 3600000);
+            const mins = Math.floor((remaining % 3600000) / 60000);
+            document.getElementById('quest-status').innerHTML = `<p class="timer">Осталось ждать: ${hours}ч ${mins}м</p>`;
+        }
+    }
+
+    function calcExchange() {
+        const rub = document.getElementById('ex-rub').value;
+        document.getElementById('ex-res-usd').innerText = (rub / 100).toFixed(2);
+    }
+
+    function confirmExchange() {
+        const rub = parseInt(document.getElementById('ex-rub').value);
+        if(rub > currentUser.rub) return alert("Недостаточно рублей");
+        
+        currentUser.rub -= rub;
+        currentUser.usd += (rub / 100);
+        save();
+        alert("Обмен завершен!");
+    }
+
+    // --- LEADERBOARD ---
+    function renderLeaders() {
+        const rubTop = [...users].sort((a,b) => b.rub - a.rub).slice(0, 5);
+        const usdTop = [...users].sort((a,b) => b.usd - a.usd).slice(0, 5);
+
+        document.getElementById('lead-rub').innerHTML = rubTop.map((u, i) => `<tr><td>${i+1}. ${u.name}</td><td>${u.rub}₽</td></tr>`).join('');
+        document.getElementById('lead-usd').innerHTML = usdTop.map((u, i) => `<tr><td>${i+1}. ${u.name}</td><td>${u.usd}$</td></tr>`).join('');
+    }
+
+    // Авто-проверка таймера каждые 30 сек если открыто
+    setInterval(() => {
+        if(currentUser && !currentUser.hasLicense) checkQuestTimer();
+    }, 30000);
+
+</script>
+
+</body>
+</html>
